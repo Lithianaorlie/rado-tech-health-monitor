@@ -1,0 +1,20 @@
+#ifndef DEFS_H
+#define DEFS_H
+
+#define BLANK_SCREEN 0
+#define BLANK_SCREEN_1 1
+#define INDICATORS_SCREEN 2
+#define DIAGRAM_SCREEN 3
+#define INITIAL_SCREEN 4
+#define CREATE_PROFILE_SCREEN 5
+#define LOGIN_SCREEN 6
+#define INSTRUCTIONS_SCREEN 7
+#define PROFILE_SCREEN 8
+#define DELETE_SCREEN 9
+
+#define MAX_PROFILES 5
+
+
+#define UPDATE_SCREEN 29
+
+#endif // DEFS_H

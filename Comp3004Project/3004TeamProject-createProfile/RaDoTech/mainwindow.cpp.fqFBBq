@@ -1,0 +1,214 @@
+#include "mainwindow.h"
+#include "ui_mainwindow.h"
+#include <QDebug>
+
+MainWindow::MainWindow(QWidget *parent)
+    : QMainWindow(parent)
+    , ui(new Ui::MainWindow)
+{
+    appSys = new AppSystem();
+    ui->setupUi(this);
+    editMode = false;
+    connect(ui->install, SIGNAL(released()), this, SLOT(downloadApp()));
+    connect(ui->toLogin, &QPushButton::released, this, [this]() {changeScreen(LOGIN_SCREEN);} );
+    connect(ui->CreateProfile, SIGNAL(released()), this, SLOT(navigateToCreateProfile()));
+    connect(ui->deleteProfile, &QPushButton::released, this, [this]() {changeScreen(DELETE_SCREEN);} );
+    connect(ui->save, SIGNAL(released()), this, SLOT(saveProfile()));
+    connect(ui->login, SIGNAL(released()), this, SLOT(login()));
+    connect(ui->logout, SIGNAL(released()), this, SLOT(logout()));
+    connect(ui->editProfile, &QPushButton::released, this, [this]() {changeScreen(UPDATE_SCREEN);} );
+    connect(appSys, &AppSystem::profileChanged, this, &MainWindow::updateProfile);
+    connect(ui->profile0, &QPushButton::released, this, [this]() {deleteProfile(ui->profile0->text()) ;} );
+    connect(ui->profile1, &QPushButton::released, this, [this]() {deleteProfile(ui->profile1->text()) ;} );
+    connect(ui->profile2, &QPushButton::released, this, [this]() {deleteProfile(ui->profile2->text()) ;} );
+    connect(ui->profile3, &QPushButton::released, this, [this]() {deleteProfile(ui->profile3->text()) ;} );
+    connect(ui->profile4, &QPushButton::released, this, [this]() {deleteProfile(ui->profile4->text()) ;} );
+    connect(appSys, &AppSystem::profileCountChanged, this, &MainWindow::updateProfileView);
+}
+
+MainWindow::~MainWindow(){
+    delete ui;
+}
+
+void MainWindow::changeScreen(int screen){
+    if(screen == INITIAL_SCREEN){
+        ui->warning1->hide();
+    }
+    else if(screen == CREATE_PROFILE_SCREEN){
+        ui->warning2->hide();
+        ui->warning4->hide();
+        editMode = false;
+    }
+    else if(screen == LOGIN_SCREEN){
+        ui->warning3->hide();
+    }
+    else if(screen == UPDATE_SCREEN){
+        editMode = true;
+        const QString user = appSys->getcurrUser();
+        Profile* p = appSys->getProfile(user);
+        ui->fname->setText(p->getFirstName());
+        ui->lname->setText(p->getLastName());
+        ui->weight->setText(QString::number(p->getWeight()));
+        ui->height->setText(QString::number(p->getHeight()));
+        ui->year->setText(QString::number(p->getBirthYear()));
+        ui->month->setText(QString::number(p->getBirthMonth()));
+        ui->day->setText(QString::number(p->getBirthDay()));
+        ui->country->setText(p->getCountry());
+        ui->phoneNum->setText(QString::number(p->getPhone()));
+        ui->email->setText(p->getUsername());
+        ui->pass->setText(p->getPassword());
+        ui->confirmPass->setText(p->getPassword());
+        screen = CREATE_PROFILE_SCREEN;
+    }
+    ui->stackedWidget->setCurrentIndex(screen);
+}
+
+void MainWindow::logout(){
+    appSys->setCurrProfile("");
+    changeScreen(INITIAL_SCREEN);
+}
+
+void MainWindow::test(){
+    qInfo("test works???");
+}
+
+void MainWindow::downloadApp(){
+    appSys->download();
+    changeScreen(INITIAL_SCREEN);
+}
+
+void MainWindow::navigateToCreateProfile(){
+    qDebug() << "profile count: " << appSys->getProfileCount();
+    if(appSys->getProfileCount() == MAX_PROFILES){
+        ui->warning1->show();
+        return;
+    }
+    changeScreen(CREATE_PROFILE_SCREEN);
+}
+
+void MainWindow::saveProfile(){
+    if(ui->email->text() == ""){
+        ui->warning4->show();
+        return;
+    }
+
+    const QString firstName = ui->fname->text();
+    const QString lastName = ui->lname->text();
+    double weight = ui->weight->text().toDouble();
+    double height = ui->height->text().toDouble();
+    int birthYear = ui->year->text().toInt();
+    int birthMonth = ui->month->text().toInt();
+    int birthDay = ui->day->text().toInt();
+    const QString country = ui->country->text();
+    int phone = ui->phoneNum->text().toInt();
+    const QString email = ui->email->text();
+    const QString password = ui->pass->text();
+    const QString confirmPass = ui->confirmPass->text();
+    QString gender = "";
+    if(ui->male->isChecked() == true){gender = "M";}
+    else if(ui->female->isChecked() == true){gender = "F";}
+
+    bool res = appSys->passwordGood(password, confirmPass);
+    if(res == false){
+        ui->warning2->show();
+        return;
+    }
+    else{
+        if(editMode == false){
+            appSys->createProfile(firstName, lastName, gender, weight, height, birthYear, birthMonth, birthDay, country, phone, email, password);
+        }
+        else{
+            qInfo("want to update profile");
+            appSys->updateProfile(firstName, lastName, gender, weight, height, birthYear, birthMonth, birthDay, country, phone, email, password);
+        }
+        changeScreen(PROFILE_SCREEN);
+    }
+    ui->fname->setText("");
+    ui->lname->setText("");
+    ui->weight->setText("");
+    ui->height->setText("");
+    ui->year->setText("");
+    ui->month->setText("");
+    ui->day->setText("");
+    ui->country->setText("");
+    ui->phoneNum->setText("");
+    ui->email->setText("");
+    ui->pass->setText("");
+    ui->confirmPass->setText("");
+}
+
+void MainWindow::login(){
+    qInfo("here");
+    const QString user = ui->email->text();
+    const QString password = ui->pass->text();
+    int res = appSys->loginSuccessful(user, password);
+    if(res == false){
+        ui->warning3->show();
+    }
+    else{
+        changeScreen(PROFILE_SCREEN);
+    }
+    ui->email->setText("");
+    ui->pass->setText("");
+
+}
+
+void MainWindow::updateProfile(){
+    qInfo("in update profile");
+    const QString user = appSys->getcurrUser();
+    appSys->printCurrUser();
+    Profile* p = appSys->getProfile(user);
+    if(p->getFirstName() == ""){ui->fnameLabel->setText("N/A");}
+    else{ui->fnameLabel->setText(p->getFirstName());}
+    if(p->getLastName() == ""){ui->lnameLabel->setText("N/A");}
+    else{ui->lnameLabel->setText(p->getLastName());}
+    if(p->getGender() == ""){ui->genderLabel->setText("N/A");}
+    else{ui->genderLabel->setText(p->getGender());}
+    if(p->getWeight() == 0){ui->weightLabel->setText("N/A");}
+    else{ui->weightLabel->setText(QString::number(p->getWeight()));}
+    if(p->getHeight() == 0){ui->heightLabel->setText("N/A");}
+    else{ui->heightLabel->setText(QString::number(p->getHeight()));}
+    if(p->getBirthYear() == 0){ui->yearLabel->setText("");}
+    else{ui->yearLabel->setText(QString::number(p->getBirthYear()));}
+    if(p->getBirthMonth() == 0){ui->monthLabel->setText("");}
+    else{ui->monthLabel->setText(QString::number(p->getBirthMonth()));}
+    if(p->getBirthDay() == 0){ui->dayLabel->setText("");}
+    else{ui->dayLabel->setText(QString::number(p->getBirthDay()));}
+    if(p->getCountry() == ""){ui->countryLabel->setText("N/A");}
+    else{ui->countryLabel->setText(p->getCountry());}
+    if(p->getPhone() == 0){ui->phoneLabel->setText("N/A");}
+    else{ui->phoneLabel->setText(QString::number(p->getPhone()));}
+    if(p->getUsername() == ""){ui->emailLabel->setText("N/A");}
+    else{ui->emailLabel->setText(p->getUsername());}
+    if(p->getPassword() == ""){ui->passLabel->setText("N/A");}
+    else{ui->passLabel->setText(p->getPassword());}
+}
+
+void MainWindow::deleteProfile(const QString& user){
+    QString question = QString("Delete profile for user %1?").arg(user);
+    QMessageBox::StandardButton reply;
+    reply = QMessageBox::question(this, "delete profile ", QMessageBox::Yes | QMessageBox::No);
+    appSys->removeProfile(user);
+}
+
+void MainWindow::updateProfileView(){
+    qInfo("in updateProfileView");
+    Profile* p = nullptr;
+    QString widgetName;
+    for(int i = 0; i<appSys->getProfileCount(); i++){
+        p = appSys->getProfileByIndex(i);
+        qDebug() << (p==nullptr);
+        if(p != nullptr){
+            widgetName = "profile" + QString::number(i);
+            QPushButton *button = this->findChild<QPushButton *>(widgetName);
+            button->setText(p->getUsername());
+        }
+        else{
+            widgetName = "profile" + QString::number(i);
+            QPushButton *button = this->findChild<QPushButton *>(widgetName);
+            button->setText("Empty");
+        }
+    }
+}
+
+
